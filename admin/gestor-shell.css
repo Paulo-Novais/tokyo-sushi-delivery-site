@@ -10443,4 +10443,269 @@ html body.admin-body.admin-body .gx-set-btn.is-danger {
 
 [data-addons-slot] > .admin-feedback {
   margin-bottom: 12px;
+
+/* =====================================================================
+   Pedidos (app PDV): mais espaço para o painel do pedido.
+   - Finalizados/Cancelados na linha das abas; origem + etapas juntas.
+   - Telas largas: o painel do pedido vai do topo até embaixo.
+   - Dentro do painel: cliente e total fixos, só a lista de itens rola.
+   ===================================================================== */
+.gx-view-tabs-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-bottom: 6px;
+}
+
+html body.admin-body .gx-view-tabs-end .gx-stage {
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  font-size: 13px !important;
+}
+
+.gx-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+
+html body.admin-body .gx-filter-row > .gx-origin-bar,
+html body.admin-body .gx-filter-row > .gx-stage-bar {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+}
+
+/* Telas menores (painel deslizante): o "×" não cobre o tempo do pedido. */
+@media (max-width: 1199px) {
+  html body.admin-body .gx-od-fixed-top .gx-od-top {
+    padding-right: 46px;
+  }
+}
+
+html body.admin-body.admin-body.admin-body[data-admin-section="orders"] .gx-filter-row .gx-stage-bar {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  gap: 6px !important;
+}
+
+html body.admin-body.admin-body.admin-body[data-admin-section="orders"] .gx-filter-row .gx-stage-bar .gx-stage {
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  gap: 6px !important;
+  font-size: 13px !important;
+}
+
+/* Aviso obrigatório mais fino, com botão de fechar por hoje. */
+.gx-pay-required {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+html body.admin-body[data-admin-section="orders"] .gx-pay-required {
+  padding: 7px 10px 7px 12px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.gx-pay-required-close {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gx-pay-required-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Painel do pedido: topo e rodapé fixos, itens rolam no meio. */
+html body.admin-body.admin-body.admin-body[data-admin-page][data-admin-section="orders"] .admin-workspace > .admin-detail-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+html body.admin-body.admin-body.admin-body[data-admin-page][data-admin-section="orders"] .admin-detail-panel > .admin-order-detail {
+  display: flex !important;
+  flex: 1 1 auto;
+  flex-direction: column !important;
+  min-height: 0 !important;
+}
+
+html body.admin-body.admin-body[data-admin-section="orders"] .gx-od {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+}
+
+.gx-od-fixed-top,
+.gx-od-fixed-foot {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.gx-od-fixed-top {
+  padding-bottom: 10px;
+}
+
+.gx-od-fixed-foot {
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.gx-od-scroll {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 72px;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--gx-border);
+  border-bottom: 1px solid var(--gx-border);
+  scrollbar-width: thin;
+  /* sombra suave quando tem mais conteúdo em cima/embaixo */
+  background:
+    linear-gradient(var(--gx-surface) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--gx-surface) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(17, 24, 39, 0.14), transparent) top / 100% 9px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(17, 24, 39, 0.14), transparent) bottom / 100% 9px no-repeat scroll;
+}
+
+.gx-od-more {
+  position: sticky;
+  bottom: 6px;
+  display: block;
+  margin: 0 auto 4px;
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gx-ink);
+  color: var(--gx-surface);
+  font: 700 11.5px/1.4 Inter, system-ui, sans-serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+.gx-od-more[hidden] {
+  display: none;
+}
+
+/* Subtotal / entrega / desconto numa linha só, em cima do total. */
+html body.admin-body .gx-od-fixed-foot .gx-od-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+}
+
+html body.admin-body .gx-od-fixed-foot .gx-od-sums div {
+  display: flex;
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-foot .gx-od-totalbox {
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-foot .gx-od-total strong {
+  font-size: clamp(22px, 1.9vw, 28px);
+}
+
+html body.admin-body.admin-body .gx-od-fixed-foot .gx-od-paychip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-foot .gx-od-primary {
+  min-height: 50px;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-foot .gx-od-cancel {
+  min-height: 30px;
+}
+
+/* Topo do painel mais enxuto (sobra altura para os itens). */
+html body.admin-body.admin-body .gx-od-fixed-top {
+  gap: 10px;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-top .gx-od-who {
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-top .gx-od-initials {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+
+html body.admin-body.admin-body .gx-od-fixed-top .gx-od-head h2 {
+  font-size: 22px;
+}
+
+/* Nota fiscal fica na área que rola, depois dos itens. */
+.gx-od-scroll [data-order-invoice] {
+  margin: 8px 0;
+}
+
+/* Telas largas: painel do pedido do topo até embaixo, ao lado de tudo. */
+@media (min-width: 1200px) {
+  html body.admin-body.admin-body[data-admin-page="dashboard"][data-admin-section="orders"] .admin-main-shell {
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 26vw, 400px) !important;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 20px !important;
+    row-gap: 0 !important;
+    align-items: start;
+  }
+
+  html body.admin-body.admin-body[data-admin-page="dashboard"][data-admin-section="orders"] .admin-main-shell > * {
+    grid-column: 1 !important;
+  }
+
+  html body.admin-body.admin-body[data-admin-page="dashboard"][data-admin-section="orders"] .admin-workspace {
+    display: contents !important;
+  }
+
+  html body.admin-body.admin-body[data-admin-page="dashboard"][data-admin-section="orders"] .admin-workspace > .admin-board-panel {
+    grid-column: 1 !important;
+    padding: 0 0 24px 24px !important;
+  }
+
+  html body.admin-body.admin-body[data-admin-page="dashboard"][data-admin-section="orders"] [data-admin-stats].is-stage-bar {
+    margin: 16px 0 6px 24px !important;
+  }
+
+  html body.admin-body.admin-body[data-admin-page="dashboard"][data-admin-section="orders"] .admin-workspace > .admin-detail-panel {
+    grid-column: 2 !important;
+    grid-row: 1 / -1 !important;
+    align-self: start;
+    top: 16px !important;
+    max-height: calc(100vh - 32px) !important;
+    margin: 16px 24px 0 0 !important;
+    padding: 20px !important;
+  }
 }

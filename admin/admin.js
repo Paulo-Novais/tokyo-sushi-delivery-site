@@ -12591,7 +12591,14 @@ const syncPaymentRequiredBanner = () => {
   const data = paymentSettingsState.data;
   const content = document.querySelector("[data-admin-module-content]");
   let banner = document.querySelector("[data-payment-required-banner]");
-  const show = Boolean(data?.onlinePaymentAvailable && data?.bankAccountRequired);
+  const today = new Date().toISOString().slice(0, 10);
+  let dismissedToday = false;
+  try {
+    dismissedToday = localStorage.getItem("gx_payment_banner_dismissed") === today;
+  } catch {
+    dismissedToday = false;
+  }
+  const show = Boolean(data?.onlinePaymentAvailable && data?.bankAccountRequired) && !dismissedToday;
   if (!show) {
     banner?.remove();
     return;
@@ -12605,8 +12612,20 @@ const syncPaymentRequiredBanner = () => {
     content.parentElement.insertBefore(banner, content);
   }
   banner.innerHTML = `<strong>Obrigatório:</strong> cadastre a conta bancária do restaurante para receber os pagamentos online e os repasses semanais.
-    <a href="/admin/?section=settings&amp;tab=payments" data-payment-required-link>Cadastrar agora</a>`;
+    <a href="/admin/?section=settings&amp;tab=payments" data-payment-required-link>Cadastrar agora</a>
+    <button type="button" class="gx-pay-required-close" data-payment-required-close aria-label="Fechar aviso por hoje" title="Fechar por hoje (volta amanhã)">×</button>`;
 };
+
+// Fecha o aviso só por hoje: no dia seguinte ele volta.
+document.addEventListener("click", (event) => {
+  if (!event.target.closest?.("[data-payment-required-close]")) return;
+  try {
+    localStorage.setItem("gx_payment_banner_dismissed", new Date().toISOString().slice(0, 10));
+  } catch {
+    // sem armazenamento: some só nesta tela
+  }
+  document.querySelector("[data-payment-required-banner]")?.remove();
+});
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.("[data-payment-required-link]");
@@ -14739,6 +14758,19 @@ const renderOrdersStageBar = (statsRoot) => {
       <button type="button" role="tab" aria-selected="${view === "salon"}" class="${view === "salon" ? "is-active" : ""}" data-orders-view="salon">
         Salão (mesas) <span class="gx-view-count">${escapeHtml(`${salonTables} ${salonTables === 1 ? "mesa" : "mesas"}`)}</span>
       </button>
+      ${
+        // Encerrados ficam na linha das abas: sobra altura para os pedidos.
+        view === "delivery"
+          ? `<span class="gx-view-tabs-end" role="group" aria-label="Pedidos encerrados">
+        <button type="button" class="gx-stage is-closed is-done${stage === "done" ? " is-active" : ""}" aria-pressed="${stage === "done"}" data-orders-stage="done">
+          <span>Finalizados</span><strong>${escapeHtml(String(doneCount))}</strong>
+        </button>
+        <button type="button" class="gx-stage is-closed is-cancelled${stage === "cancelled" ? " is-active" : ""}" aria-pressed="${stage === "cancelled"}" data-orders-stage="cancelled">
+          <span>Cancelados</span><strong>${escapeHtml(String(cancelledCount))}</strong>
+        </button>
+      </span>`
+          : ""
+      }
     </div>`;
 
   if (view === "salon") {
@@ -14784,6 +14816,7 @@ const renderOrdersStageBar = (statsRoot) => {
       </div>
     </div>
     ${viewTabs}
+    <div class="gx-filter-row">
     <div class="gx-origin-bar" role="group" aria-label="Filtrar pela origem do pedido">
       <span class="gx-origin-bar-label">Origem:</span>
       ${[["all", "Todos"], ...ORDER_ORIGINS]
@@ -14802,13 +14835,7 @@ const renderOrdersStageBar = (statsRoot) => {
             <strong>${escapeHtml(String(stageCount(column.key)))}</strong>
           </button>`
       ).join("")}
-      <span class="gx-stage-spacer" aria-hidden="true"></span>
-      <button type="button" role="tab" class="gx-stage is-closed is-done${stage === "done" ? " is-active" : ""}" aria-selected="${stage === "done"}" data-orders-stage="done">
-        <span>Finalizados</span><strong>${escapeHtml(String(doneCount))}</strong>
-      </button>
-      <button type="button" role="tab" class="gx-stage is-closed is-cancelled${stage === "cancelled" ? " is-active" : ""}" aria-selected="${stage === "cancelled"}" data-orders-stage="cancelled">
-        <span>Cancelados</span><strong>${escapeHtml(String(cancelledCount))}</strong>
-      </button>
+    </div>
     </div>`;
   renderPresenceControl();
 };
@@ -14907,6 +14934,7 @@ const renderOrdersDetailPanel = (detailRoot) => {
 
   detailRoot.innerHTML = `
     <div class="gx-od">
+      <div class="gx-od-fixed-top">
       <div class="gx-od-top">
         <span class="gx-od-eyebrow">Detalhes do pedido</span>
         ${isFinalOrder(order) ? "" : `<span class="gx-ticket-timer is-${escapeHtml(sla.tone)}">${ORDER_CLOCK_ICON}${escapeHtml(sla.label)}</span>`}
@@ -14943,6 +14971,8 @@ const renderOrdersDetailPanel = (detailRoot) => {
             </div>`
       }
       <h3 class="gx-od-title">Itens · ${escapeHtml(String(items.length))}</h3>
+      </div>
+      <div class="gx-od-scroll" data-od-scroll>
       <ul class="gx-od-items">
         ${items
           .map(
@@ -14963,6 +14993,10 @@ const renderOrdersDetailPanel = (detailRoot) => {
           )
           .join("")}
       </ul>
+      ${renderOrderInvoiceBlock(order)}
+      <button type="button" class="gx-od-more" data-od-more hidden></button>
+      </div>
+      <div class="gx-od-fixed-foot">
       <dl class="gx-od-sums">
         <div><dt>Subtotal</dt><dd>${escapeHtml(formatMoney(subtotal))}</dd></div>
         ${(!isPickup && !isDining) || deliveryFee > 0 ? `<div><dt>Taxa de entrega</dt><dd>${escapeHtml(formatMoney(deliveryFee))}</dd></div>` : ""}
@@ -14982,8 +15016,28 @@ const renderOrdersDetailPanel = (detailRoot) => {
           ? ""
           : `<button class="gx-od-cancel" type="button" data-order-action="${escapeHtml(order.id)}" data-next-status="Cancelado" data-action-note="${escapeHtml(ACTION_NOTES.Cancelado)}" ${adminState.isUpdatingStatus ? "disabled" : ""}>Cancelar pedido</button>`
       }
-      ${renderOrderInvoiceBlock(order)}
+      </div>
     </div>`;
+  syncOrderItemsMore(detailRoot);
+};
+
+// Detalhes do pedido: cliente e total ficam fixos, só a lista de itens rola.
+// O aviso "↓ mais X itens" mostra que tem mais embaixo (clique desce a lista).
+const syncOrderItemsMore = (root) => {
+  const scroller = root?.querySelector?.("[data-od-scroll]");
+  const more = root?.querySelector?.("[data-od-more]");
+  if (!scroller || !more) return;
+  const update = () => {
+    const bottom = scroller.scrollTop + scroller.clientHeight;
+    const hidden = [...scroller.querySelectorAll(".gx-od-items > li")].filter(
+      (row) => row.offsetTop + row.offsetHeight / 2 > bottom
+    ).length;
+    more.hidden = hidden === 0;
+    more.textContent = `↓ mais ${hidden} ${hidden === 1 ? "item" : "itens"}`;
+  };
+  scroller.addEventListener("scroll", update, { passive: true });
+  more.onclick = () => scroller.scrollBy({ top: scroller.clientHeight * 0.8, behavior: "smooth" });
+  requestAnimationFrame(update);
 };
 
 // ---------- Nota fiscal do pedido ----------
