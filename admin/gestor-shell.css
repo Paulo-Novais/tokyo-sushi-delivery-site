@@ -10868,6 +10868,8 @@ html body.admin-body .gx-rv-inline-detail .admin-detail-card-head {
 html body.admin-body .gx-rv-inline-detail .admin-detail-card-head h3 {
   margin: 0;
   font-size: 15px;
+}
+
 /* Tema escuro (Gestor e app PDV): aviso "Obrigatório" sem faixa clara gritando. */
 html body.admin-body[data-admin-theme="dark"] .gx-pay-required {
   border-color: rgba(245, 158, 11, 0.4);
