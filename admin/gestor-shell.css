@@ -10900,3 +10900,90 @@ html body.admin-body[data-admin-theme="dark"] .admin-inline-chip.is-danger {
   background: rgba(239, 68, 68, 0.14);
   color: #fca5a5;
 }
+
+/* =====================================================================
+   Pedidos: Finalizados e Cancelados são abas (como "Delivery e retirada").
+   Selecionada = texto forte + sublinhado laranja; número com cor própria
+   (verde / vermelho), cheio quando a aba está selecionada. Legível nos
+   dois temas: nunca fundo da mesma cor do texto.
+   ===================================================================== */
+.gx-view-tabs .gx-view-tabs-end {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0;
+}
+
+html body.admin-body .gx-view-tabs button.gx-view-tab-closed {
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gx-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html body.admin-body .gx-view-tabs button.gx-view-tab-closed.is-active {
+  border-bottom-color: var(--gx-brand);
+  background: transparent;
+  color: var(--gx-ink);
+  font-weight: 700;
+}
+
+html body.admin-body .gx-view-count.is-ok {
+  background: #e8f7ee;
+  color: #15803d;
+}
+
+html body.admin-body .gx-view-count.is-bad {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+html body.admin-body .gx-view-count.is-ok.is-filled {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+html body.admin-body .gx-view-count.is-bad.is-filled {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+html body.admin-body[data-admin-theme="dark"] .gx-view-count.is-ok {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+}
+
+html body.admin-body[data-admin-theme="dark"] .gx-view-count.is-bad {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+html body.admin-body[data-admin-theme="dark"] .gx-view-count.is-ok.is-filled {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+html body.admin-body[data-admin-theme="dark"] .gx-view-count.is-bad.is-filled {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+/* Abas sempre numa linha só (em tela estreita, rolam para o lado). */
+html body.admin-body[data-admin-section="orders"] .gx-view-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html body.admin-body[data-admin-section="orders"] .gx-view-tabs > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 1360px) {
+  html body.admin-body[data-admin-section="orders"] .gx-view-tabs > button {
+    padding: 0 10px;
+  }
+}

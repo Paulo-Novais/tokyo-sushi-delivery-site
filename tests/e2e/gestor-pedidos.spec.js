@@ -210,3 +210,55 @@ test("Pedidos: tema escuro", async ({ page }) => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(outDir, "pedidos-escuro.png") });
 });
+
+// Finalizados/Cancelados selecionados: legíveis nos dois temas (vídeo do Paulo,
+// 29/11: o fundo ficava da cor da letra e o nome sumia).
+for (const theme of ["light", "dark"]) {
+  test(`Pedidos: abas Finalizados e Cancelados legíveis quando selecionadas (${theme})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openOrders(page, theme);
+    const done = page.locator('.gx-view-tabs [data-orders-stage="done"]');
+    const cancelled = page.locator('.gx-view-tabs [data-orders-stage="cancelled"]');
+    const delivery = page.locator('.gx-view-tabs [data-orders-view="delivery"]');
+    await expect(delivery).toHaveAttribute("aria-selected", "true");
+
+    const readable = async (locator) =>
+      locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+        let node = element;
+        let bg = "rgba(0, 0, 0, 0)";
+        while (node && (bg === "rgba(0, 0, 0, 0)" || bg === "transparent")) {
+          bg = getComputedStyle(node).backgroundColor;
+          node = node.parentElement;
+        }
+        return { color: style.color, bg, border: style.borderBottomColor, weight: style.fontWeight };
+      });
+
+    for (const [tab, name] of [[done, "Finalizados hoje"], [cancelled, "Cancelados hoje"]]) {
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(delivery).toHaveAttribute("aria-selected", "false");
+      await expect(page.locator(".gx-grid-head h2")).toContainText(name);
+      await expect(page.locator(".gx-stage-bar")).toHaveCount(0);
+      const look = await readable(tab);
+      expect(look.color, "texto e fundo diferentes").not.toBe(look.bg);
+      expect(Number(look.weight)).toBeGreaterThanOrEqual(700);
+      await expect(tab).toBeVisible();
+      await expect(tab).toContainText(name.split(" ")[0]);
+      // Todas as abas na mesma linha.
+      const tops = await page.locator(".gx-view-tabs > button").evaluateAll((list) => list.map((el) => Math.round(el.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      const count = tab.locator(".gx-view-count");
+      await expect(count).toHaveClass(/is-filled/);
+      expect(await count.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
+      await page.screenshot({ path: path.join(outDir, `abas-${name.split(" ")[0].toLowerCase()}-${theme}.png`) });
+    }
+
+    // Voltar: "Delivery e retirada" mostra os pedidos em andamento de novo.
+    await delivery.click();
+    await expect(delivery).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".gx-stage-bar")).toHaveCount(1);
+    await expect(page.locator(".gx-grid-head h2")).toContainText("Em andamento");
+  });
+}
