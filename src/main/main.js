@@ -13,6 +13,7 @@ const {
   safeStorage,
   session,
   shell,
+  nativeTheme,
 } = require("electron");
 
 const { createApiClient } = require("./api-client");
@@ -85,6 +86,8 @@ const state = {
   catalogAccess: "none",
   version: app.getVersion(),
   update: null, // { version, visible } quando há versão nova baixada
+  theme: "light", // light | dark (o que a tela mostra agora)
+  themeChoice: "system", // light | dark | system (o que o operador escolheu)
 };
 
 let updater = null;
@@ -183,7 +186,7 @@ const createGestorView = () => {
       autoplayPolicy: "no-user-gesture-required",
     },
   });
-  gestorView.setBackgroundColor("#f3f4f6");
+  gestorView.setBackgroundColor(THEME_BACKGROUND[state.theme] || THEME_BACKGROUND.light);
   mainWindow.contentView.addChildView(gestorView);
   const contents = gestorView.webContents;
   contents.setZoomFactor(Number(config.get("zoom", 1)) || 1);
@@ -467,6 +470,31 @@ const setZoom = (factor) => {
   gestorView?.webContents.setZoomFactor(value);
 };
 
+/* ---------------- Tema claro / escuro ---------------- */
+
+// A escolha fica salva neste computador. Enquanto ninguém escolher, segue o
+// tema do Windows. O Gestor (telas de Pedidos e Caixa) acompanha o app.
+const THEME_BACKGROUND = { light: "#f3f4f6", dark: "#0e1116" };
+const readThemeChoice = () => {
+  const saved = config ? config.get("theme", "system") : "system";
+  return saved === "light" || saved === "dark" ? saved : "system";
+};
+const resolveTheme = (choice) => {
+  if (choice === "light" || choice === "dark") return choice;
+  return nativeTheme.shouldUseDarkColors ? "dark" : "light";
+};
+const applyTheme = () => {
+  const themeChoice = readThemeChoice();
+  const theme = resolveTheme(themeChoice);
+  const changed = theme !== state.theme;
+  setState({ theme, themeChoice });
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setBackgroundColor(THEME_BACKGROUND[theme]);
+  if (gestorView) {
+    gestorView.setBackgroundColor(THEME_BACKGROUND[theme]);
+    if (changed) gestorView.webContents.send("gestor:theme", theme);
+  }
+};
+
 /* ---------------- Site publicado de novo: recarrega o Gestor ---------------- */
 
 let lastInputAt = Date.now();
@@ -665,6 +693,22 @@ const registerIpc = () => {
     syncGestorVisibility();
   });
 
+  // O Gestor pergunta o tema antes de desenhar a tela (sem piscar claro/escuro).
+  ipcMain.on("gestor:theme-get", (event) => {
+    if (!gestorView || event.sender !== gestorView.webContents) {
+      event.returnValue = "light";
+      return;
+    }
+    event.returnValue = state.theme;
+  });
+
+  handle("pdv:set-theme", async ({ theme } = {}) => {
+    if (!["light", "dark", "system"].includes(theme)) return publicState();
+    config.set("theme", theme);
+    applyTheme();
+    return publicState();
+  });
+
   ipcMain.on("gestor:section", (event, section) => {
     if (!gestorView || event.sender !== gestorView.webContents) return;
     debug("gestor:section", section);
@@ -708,7 +752,7 @@ const createWindow = () => {
     minWidth: 1000,
     minHeight: 640,
     show: false,
-    backgroundColor: "#f3f4f6",
+    backgroundColor: THEME_BACKGROUND[resolveTheme(readThemeChoice())],
     title: "INOVAS PDV",
     icon: path.join(RENDERER_DIR, "assets", "icon-128.png"),
     autoHideMenuBar: true,
@@ -790,6 +834,10 @@ app.whenReady().then(async () => {
   });
   registerImageProtocol();
   registerIpc();
+  applyTheme();
+  nativeTheme.on("updated", () => {
+    if (readThemeChoice() === "system") applyTheme();
+  });
   createWindow();
   mainWindow.webContents.once("did-finish-load", () => {
     void startup();

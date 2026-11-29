@@ -62,6 +62,12 @@
   /* ---------- estado ---------- */
 
   const render = (state) => {
+    // Tema claro/escuro: vale para o app todo (login, menu, Cardápio) e o Gestor acompanha.
+    const theme = state.theme === "dark" ? "dark" : "light";
+    if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+    document.querySelectorAll("[data-theme-pick]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.themePick === theme));
+    });
     const previous = current;
     current = state;
     document.body.dataset.phase = state.phase;
@@ -254,6 +260,12 @@
     await pdv.updateNow();
   });
 
+  document.querySelectorAll("[data-theme-pick]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.documentElement.dataset.theme = button.dataset.themePick;
+      void pdv.setTheme(button.dataset.themePick);
+    });
+  });
   $("#logout").addEventListener("click", () => {
     pdv.setStageBounds({ x: 0, y: 0, width: 0, height: 0 });
     dialog.showModal();
