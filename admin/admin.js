@@ -14721,7 +14721,7 @@ const renderBoard = () => {
   const orders = getOrdersForCurrentView();
   const column = BOARD_COLUMNS.find((entry) => entry.key === stage);
   const heading =
-    stage === "done" ? "Finalizados" : stage === "cancelled" ? "Cancelados" : column ? column.label : "Em andamento";
+    stage === "done" ? "Finalizados hoje" : stage === "cancelled" ? "Cancelados hoje" : column ? column.label : "Em andamento";
   const closedView = stage === "done" || stage === "cancelled";
 
   boardRoot.innerHTML = `
@@ -14888,9 +14888,13 @@ const renderOrdersStageBar = (statsRoot) => {
   const deliveryCount = active.filter((entry) => !isDiningOrder(entry.order)).length;
   const salonTables = new Set(getOpenDiningOrders().map((order) => getDiningTableLabel(order))).size;
   const originCount = (key) => active.filter((entry) => matchesOrdersMode(entry.order, mode, key)).length;
+  // Finalizados/Cancelados são abas como "Delivery e retirada": só uma fica
+  // selecionada (texto forte + sublinhado laranja). Nunca fundo da cor da letra.
+  const closedStage = view === "delivery" && (stage === "done" || stage === "cancelled") ? stage : "";
+  const deliveryActive = view === "delivery" && !closedStage;
   const viewTabs = `
     <div class="gx-view-tabs" role="tablist" aria-label="Pedidos ou salão">
-      <button type="button" role="tab" aria-selected="${view === "delivery"}" class="${view === "delivery" ? "is-active" : ""}" data-orders-view="delivery">
+      <button type="button" role="tab" aria-selected="${deliveryActive}" class="${deliveryActive ? "is-active" : ""}" data-orders-view="delivery">
         Delivery e retirada <span class="gx-view-count is-brand">${escapeHtml(String(deliveryCount))}</span>
       </button>
       <button type="button" role="tab" aria-selected="${view === "salon"}" class="${view === "salon" ? "is-active" : ""}" data-orders-view="salon">
@@ -14899,14 +14903,13 @@ const renderOrdersStageBar = (statsRoot) => {
       ${
         // Encerrados ficam na linha das abas: sobra altura para os pedidos.
         view === "delivery"
-          ? `<span class="gx-view-tabs-end" role="group" aria-label="Pedidos encerrados">
-        <button type="button" class="gx-stage is-closed is-done${stage === "done" ? " is-active" : ""}" aria-pressed="${stage === "done"}" data-orders-stage="done">
-          <span>Finalizados</span><strong>${escapeHtml(String(doneCount))}</strong>
+          ? `<span class="gx-view-tabs-end" aria-hidden="true"></span>
+        <button type="button" role="tab" aria-selected="${closedStage === "done"}" class="gx-view-tab-closed is-done${closedStage === "done" ? " is-active" : ""}" data-orders-stage="done">
+          Finalizados <span class="gx-view-count is-ok${closedStage === "done" ? " is-filled" : ""}">${escapeHtml(String(doneCount))}</span>
         </button>
-        <button type="button" class="gx-stage is-closed is-cancelled${stage === "cancelled" ? " is-active" : ""}" aria-pressed="${stage === "cancelled"}" data-orders-stage="cancelled">
-          <span>Cancelados</span><strong>${escapeHtml(String(cancelledCount))}</strong>
-        </button>
-      </span>`
+        <button type="button" role="tab" aria-selected="${closedStage === "cancelled"}" class="gx-view-tab-closed is-cancelled${closedStage === "cancelled" ? " is-active" : ""}" data-orders-stage="cancelled">
+          Cancelados <span class="gx-view-count is-bad${closedStage === "cancelled" ? " is-filled" : ""}">${escapeHtml(String(cancelledCount))}</span>
+        </button>`
           : ""
       }
     </div>`;
@@ -14964,7 +14967,7 @@ const renderOrdersStageBar = (statsRoot) => {
         )
         .join("")}
     </div>
-    <div class="gx-stage-bar" role="tablist" aria-label="Filtrar pedidos por etapa">
+    ${closedStage ? "" : `<div class="gx-stage-bar" role="tablist" aria-label="Filtrar pedidos por etapa">
       ${BOARD_COLUMNS.map(
         (column) => `
           <button type="button" role="tab" class="gx-stage is-${escapeHtml(column.key)}${stage === column.key ? " is-active" : ""}" aria-selected="${stage === column.key}" data-orders-stage="${escapeHtml(column.key)}">
@@ -14973,7 +14976,7 @@ const renderOrdersStageBar = (statsRoot) => {
             <strong>${escapeHtml(String(stageCount(column.key)))}</strong>
           </button>`
       ).join("")}
-    </div>
+    </div>`}
     </div>`;
   renderPresenceControl();
 };
@@ -15835,6 +15838,8 @@ document.addEventListener("click", (event) => {
   const viewButton = event.target.closest?.("[data-orders-view]");
   if (viewButton) {
     adminState.ordersView = viewButton.dataset.ordersView === "salon" ? "salon" : "delivery";
+    // "Delivery e retirada" sai de Finalizados/Cancelados e volta aos pedidos em andamento.
+    if (["done", "cancelled"].includes(getOrdersStage())) adminState.ordersStage = "all";
     renderDashboardStats();
     renderBoard();
     return;
