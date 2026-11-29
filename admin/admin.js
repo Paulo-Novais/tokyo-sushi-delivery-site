@@ -14344,6 +14344,98 @@ if (typeof window !== "undefined") {
   });
 }
 
+// Nova versão do sistema publicada (site): aviso obrigatório no topo e a tela
+// atualiza sozinha. Compara o "?v=<hash>" dos arquivos que esta tela carregou
+// com o da página publicada agora; mudou qualquer um (JS ou CSS) = versão nova.
+// Se a pessoa estiver digitando ou com uma janela aberta, espera ela terminar
+// (no máximo alguns minutos) para não perder o que está sendo feito.
+const SITE_UPDATE_CHECK_MS = 60 * 1000;
+const SITE_UPDATE_COUNTDOWN_S = 30;
+const SITE_UPDATE_MAX_WAIT_MS = 3 * 60 * 1000;
+const readAssetVersions = (root) => {
+  const versions = {};
+  root.querySelectorAll('script[src*="?v="], link[rel="stylesheet"][href*="?v="]').forEach((element) => {
+    const url = element.getAttribute("src") || element.getAttribute("href") || "";
+    const [assetPath, query = ""] = url.split("?");
+    const version = new URLSearchParams(query).get("v");
+    if (assetPath && version) versions[assetPath] = version;
+  });
+  return versions;
+};
+const hasNewerAssetVersion = (loaded, published) =>
+  Object.keys(loaded).some((assetPath) => published[assetPath] && published[assetPath] !== loaded[assetPath]);
+const isOperatorBusy = () => {
+  if (document.querySelector("dialog[open]")) return true;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return false;
+  if (active.isContentEditable) return true;
+  if (active instanceof HTMLTextAreaElement) return active.value.trim() !== "";
+  if (active instanceof HTMLInputElement) {
+    return !["button", "submit", "checkbox", "radio", "range", "color", "file"].includes(active.type) && active.value.trim() !== "";
+  }
+  return false;
+};
+const startSiteUpdateWatch = () => {
+  if (typeof window === "undefined" || !document.body || document.body.dataset.adminPage === "login") return;
+  const loaded = readAssetVersions(document);
+  // Sem "?v=" (servidor local de testes) não há como comparar versões.
+  if (!Object.keys(loaded).length) return;
+  let updating = false;
+  const showAndReload = () => {
+    if (updating) return;
+    updating = true;
+    document.querySelector("[data-pdv-update-banner]")?.remove();
+    const banner = document.createElement("div");
+    banner.className = "gx-pdv-update-banner gx-site-update-banner";
+    banner.setAttribute("data-site-update-banner", "");
+    banner.setAttribute("role", "alert");
+    banner.innerHTML = `
+      <span><strong>Nova versão do sistema.</strong> <small data-site-update-status></small></span>
+      <button type="button" data-site-update-now>Atualizar agora</button>`;
+    document.body.appendChild(banner);
+    const status = banner.querySelector("[data-site-update-status]");
+    const reload = () => window.location.reload();
+    banner.querySelector("[data-site-update-now]").addEventListener("click", reload);
+    const startedAt = Date.now();
+    let secondsLeft = SITE_UPDATE_COUNTDOWN_S;
+    const tick = () => {
+      if (secondsLeft > 0) {
+        status.textContent = `A tela atualiza sozinha em ${secondsLeft} s. O que já foi salvo continua salvo.`;
+        secondsLeft -= 1;
+        return;
+      }
+      if (isOperatorBusy() && Date.now() - startedAt < SITE_UPDATE_MAX_WAIT_MS) {
+        status.textContent = "Atualiza assim que você terminar o que está fazendo.";
+        return;
+      }
+      window.clearInterval(timer);
+      status.textContent = "Atualizando…";
+      reload();
+    };
+    const timer = window.setInterval(tick, 1000);
+    tick();
+  };
+  const check = async () => {
+    if (updating) return;
+    try {
+      const response = await fetch(window.location.pathname, { cache: "no-store", credentials: "same-origin" });
+      if (!response.ok) return;
+      const html = await response.text();
+      const published = readAssetVersions(new DOMParser().parseFromString(html, "text/html"));
+      if (hasNewerAssetVersion(loaded, published)) showAndReload();
+    } catch {
+      // Sem internet agora: confere de novo na próxima volta.
+    }
+  };
+  window.setInterval(() => void check(), SITE_UPDATE_CHECK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void check();
+  });
+};
+if (typeof window !== "undefined") {
+  window.addEventListener("load", startSiteUpdateWatch);
+}
+
 const sendBrowserRestaurantToDashboard = () => {
   adminState.activeSection = "dashboard";
   ensureActiveSectionAllowed();

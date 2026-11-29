@@ -9128,6 +9128,8 @@ html body.admin-body[data-admin-theme="dark"] .gx-origin.is-uber { background: #
   font-size: 14px;
 }
 .gx-pdv-update-banner small { display: block; color: #9a3412; }
+/* Nova versão do sistema (site publicado de novo): mesmo visual, por cima de tudo. */
+.gx-site-update-banner { z-index: 130; box-shadow: 0 12px 32px rgba(154, 52, 18, 0.22); }
 .gx-pdv-update-banner button {
   min-height: 44px;
   padding: 0 16px;
