@@ -10712,3 +10712,160 @@ html body.admin-body.admin-body .gx-od-fixed-top .gx-od-head h2 {
     padding: 20px !important;
   }
 }
+
+/* =====================================================================
+   Avaliações: estrelas da nota em amarelo, o resto em branco; pedido e
+   telefone no cartão e em "Detalhes".
+   ===================================================================== */
+html body.admin-body .gx-rv-stars,
+html body.admin-body .admin-review-card-meta span.gx-rv-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  letter-spacing: 0;
+}
+
+html body.admin-body .admin-review-card-meta span.gx-rv-stars span.gx-rv-star,
+html body.admin-body .gx-rv-stars .gx-rv-star {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #d1d5db;
+  font-size: 17px;
+  line-height: 1;
+  -webkit-text-stroke: 0.6px #9ca3af;
+}
+
+html body.admin-body[data-admin-theme="dark"] .admin-review-card-meta span.gx-rv-stars span.gx-rv-star,
+html body.admin-body[data-admin-theme="dark"] .gx-rv-stars .gx-rv-star {
+  color: #ffffff;
+  -webkit-text-stroke: 0;
+}
+
+html body.admin-body .admin-review-card-meta span.gx-rv-stars span.gx-rv-star.is-on,
+html body.admin-body .gx-rv-stars .gx-rv-star.is-on,
+html body.admin-body[data-admin-theme="dark"] .admin-review-card-meta span.gx-rv-stars span.gx-rv-star.is-on,
+html body.admin-body[data-admin-theme="dark"] .gx-rv-stars .gx-rv-star.is-on {
+  color: #facc15;
+  -webkit-text-stroke: 0.6px #d97706;
+}
+
+html body.admin-body .gx-rv-stars.is-lg .gx-rv-star {
+  font-size: 28px;
+}
+
+html body.admin-body .gx-rv-who b {
+  font-weight: 800;
+  color: var(--gx-ink, inherit);
+}
+
+.gx-rv-order-main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 4px 0 2px;
+}
+
+.gx-rv-order-main > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid var(--gx-border, rgba(148, 163, 184, 0.35));
+  border-radius: 12px;
+}
+
+.gx-rv-order-main small,
+.gx-rv-order-list > small {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.gx-rv-order-main strong {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.gx-rv-order-main span {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+html body.admin-body .gx-rv-wa {
+  justify-self: start;
+  margin-top: 6px;
+  text-decoration: none;
+}
+
+.gx-rv-order-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.gx-rv-order-list ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gx-rv-order-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.1);
+  font-size: 13px;
+}
+
+.gx-rv-order-status {
+  font-weight: 700;
+}
+
+/* "Detalhes" abre dentro do cartão (o painel lateral não aparece em Avaliações). */
+html body.admin-body:not([data-admin-theme="dark"]) .admin-review-card.is-selected {
+  background: #ffffff;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), 0 12px 24px rgba(17, 24, 39, 0.08);
+}
+
+.gx-rv-inline-detail {
+  margin: 14px 16px 16px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.45);
+}
+
+html body.admin-body:not([data-admin-theme="dark"]) .admin-review-card-footer strong {
+  color: #b45309;
+}
+
+html body.admin-body .gx-rv-inline-detail .admin-detail-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html body.admin-body .gx-rv-inline-detail .admin-detail-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+html body.admin-body .gx-rv-inline-detail .admin-detail-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
