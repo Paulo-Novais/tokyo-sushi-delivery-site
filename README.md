@@ -69,7 +69,7 @@ npm ci
 npm start
 ```
 
-Por padrão o app usa `https://inovasfood.com.br`. Para Preview ou servidor local, troque em **Servidor → Alterar** na tela de login, ou rode com `INOVAS_PDV_SERVER=<url>`. Só `https://` é aceito (e `http://127.0.0.1` / `localhost` para teste).
+O app instalado usa **somente** `https://inovasfood.com.br`: não há opção para trocar o servidor (nem na tela, nem em arquivo salvo). Só o app rodando a partir do código (`npm start`, testes) aceita `INOVAS_PDV_SERVER=<url>`.
 
 Atalhos: F5 recarrega a tela; Ctrl + / Ctrl − / Ctrl 0 ajustam o zoom das telas do Gestor (útil em monitor pequeno).
 

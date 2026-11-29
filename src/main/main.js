@@ -81,7 +81,6 @@ const state = {
   remember: true,
   rememberAvailable: false,
   server: "",
-  serverLocked: false,
   restaurants: null,
   catalogAccess: "none",
   version: app.getVersion(),
@@ -428,7 +427,6 @@ const scheduleOfflineRetry = () => {
 const startup = async () => {
   setState({
     server: config.getServerUrl(),
-    serverLocked: config.isServerLocked(),
     rememberAvailable: await credentials.isAvailable(),
   });
   try {
@@ -635,20 +633,6 @@ const registerIpc = () => {
     return publicState();
   });
 
-  handle("pdv:set-server", async ({ url }) => {
-    if (config.isServerLocked()) return { ok: false, message: "Servidor definido pela instalação." };
-    if (state.phase === "app") return { ok: false, message: "Saia do app antes de trocar o servidor." };
-    const previous = config.getServerUrl();
-    const next = config.setServerUrl(url);
-    if (!next) return { ok: false, message: "Endereço inválido. Use https://..." };
-    if (next !== previous) {
-      credentials.clear();
-      await gestorSession.clearStorageData({ storages: ["cookies"] }).catch(() => {});
-    }
-    setState({ server: next });
-    return { ok: true, server: next };
-  });
-
   handle("pdv:catalog:list", async () => {
     if (state.phase !== "app") return { ok: false, message: "Entre no app primeiro." };
     try {
@@ -781,7 +765,7 @@ app.whenReady().then(async () => {
     log: (...args) => debug("updater", ...args),
   });
   updater.start();
-  config = createConfig({ directory: app.getPath("userData") });
+  config = createConfig({ directory: app.getPath("userData"), allowServerOverride: !app.isPackaged });
   startSiteWatcher();
   credentials = createCredentialStore({
     safeStorage,

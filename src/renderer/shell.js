@@ -75,8 +75,6 @@
 
     // Login
     if (state.phase === "login") {
-      $("#server-label").textContent = (state.server || "").replace(/^https:\/\//, "");
-      $("#server-edit").hidden = Boolean(state.serverLocked);
       $("#remember-row").hidden = !state.rememberAvailable;
       if (previous?.phase !== "login" || state.message !== previous?.message) {
         setFeedback(state.message, state.messageTone);
@@ -231,23 +229,6 @@
     $("#eye").setAttribute("aria-pressed", String(show));
     $("#eye").setAttribute("aria-label", show ? "Esconder senha" : "Mostrar senha");
     input.focus();
-  });
-  $("#server-edit").addEventListener("click", () => {
-    const form = $("#server-form");
-    form.hidden = !form.hidden;
-    if (!form.hidden) {
-      $("#server-input").value = current?.server || "";
-      $("#server-input").focus();
-    }
-  });
-  $("#server-save").addEventListener("click", async () => {
-    const result = await pdv.setServer($("#server-input").value);
-    if (result.ok) {
-      $("#server-form").hidden = true;
-      setFeedback(`Servidor alterado para ${result.server}.`, "success");
-    } else {
-      setFeedback(result.message, "error");
-    }
   });
   $("#splash-retry").addEventListener("click", () => void pdv.retry());
 

@@ -13,7 +13,6 @@ contextBridge.exposeInMainWorld("pdv", {
   updateLater: () => ipcRenderer.invoke("pdv:update-later"),
   updateCheck: () => ipcRenderer.invoke("pdv:update-check"),
   retry: () => ipcRenderer.invoke("pdv:retry"),
-  setServer: (url) => ipcRenderer.invoke("pdv:set-server", { url }),
   listCatalog: () => ipcRenderer.invoke("pdv:catalog:list"),
   setAvailability: (itemId, state) => ipcRenderer.invoke("pdv:catalog:set", { itemId, state }),
   setStageBounds: (rect) => ipcRenderer.send("pdv:stage-bounds", rect),
