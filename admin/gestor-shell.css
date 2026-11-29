@@ -10887,3 +10887,16 @@ html body.admin-body[data-admin-theme="dark"] .gx-pay-required-close {
   border-color: rgba(245, 158, 11, 0.4);
   background: transparent;
 }
+
+/* Avaliação sem pedido no sistema: não é publicada. */
+html body.admin-body .admin-inline-chip.is-danger {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+html body.admin-body[data-admin-theme="dark"] .admin-inline-chip.is-danger {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}

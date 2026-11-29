@@ -2522,6 +2522,10 @@ const getReviewStatusClassName = (status) => {
     return "admin-inline-chip is-warning";
   }
 
+  if (status === "unlinked") {
+    return "admin-inline-chip is-danger";
+  }
+
   return "admin-inline-chip";
 };
 
@@ -6495,6 +6499,7 @@ const renderReviewsModule = () => {
           <option value="published" ${adminState.reviewsFilters.status === "published" ? "selected" : ""}>Publicadas</option>
           <option value="hidden" ${adminState.reviewsFilters.status === "hidden" ? "selected" : ""}>Ocultas</option>
           <option value="expired" ${adminState.reviewsFilters.status === "expired" ? "selected" : ""}>Encerradas</option>
+          <option value="unlinked" ${adminState.reviewsFilters.status === "unlinked" ? "selected" : ""}>Sem pedido (não publicadas)</option>
           <option value="recent" ${adminState.reviewsFilters.status === "recent" ? "selected" : ""}>Recentes 60d</option>
         </select>
       </label>
@@ -6523,7 +6528,7 @@ const renderReviewsModule = () => {
         <div class="admin-module-card-head">
           <div>
             <h3>Avaliações registradas</h3>
-            <p>O site publica automaticamente conforme a nota e o admin pode ocultar ou remover quando necessário.</p>
+            <p>Só aparece no site a avaliação ligada a um pedido feito no sistema. O admin pode ocultar ou remover quando necessário.</p>
           </div>
           <span>${escapeHtml(`${visibleReviews.length} registro(s)`)}</span>
         </div>

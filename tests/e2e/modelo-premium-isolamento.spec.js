@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const {
   createApiContext,
+  createCustomerApiContext,
   createPublicOrder,
   hostForKey,
   loginMaster,
@@ -35,8 +36,14 @@ test("Isolamento: mesmo cliente em dois restaurantes — pedidos, CRM e avaliaç
   const orderB = await createPublicOrder({ host: hostForKey(keyB), label: keyB });
   const idOf = (order) => order.publicId || order.id;
 
-  // Avaliação só no restaurante A.
-  const publicA = await createApiContext({ host: hostForKey(keyA) });
+  // Avaliação só no restaurante A (cliente logado, com pedido feito em A).
+  const anonymousA = await createApiContext({ host: hostForKey(keyA) });
+  const anonymous = await anonymousA.post("/api/reviews", {
+    data: { name: "Sem login", contact: SAME_PHONE, rating: 5, message: "sem login não avalia" },
+  });
+  expect(anonymous.status()).toBe(401);
+  await anonymousA.dispose();
+  const publicA = await createCustomerApiContext({ host: hostForKey(keyA), label: keyA });
   const review = await publicA.post("/api/reviews", {
     data: { name: "Cliente Mesmo Telefone", contact: SAME_PHONE, rating: 5, message: `Avaliação só do ${keyA}` },
   });

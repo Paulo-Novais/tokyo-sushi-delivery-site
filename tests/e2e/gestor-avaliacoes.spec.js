@@ -2,11 +2,14 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
 const {
+  baseURL,
   createApiContext,
-  createPublicOrder,
+  createCustomerApiContext,
   hostForKey,
   loginMaster,
+  loginTenantOwner,
   onboardRestaurant,
+  orderPayload,
   uniqueKey,
 } = require("./helpers/v1.9-fixtures.cjs");
 
@@ -21,15 +24,42 @@ test("Avaliações: estrelas amarelas, pedido e telefone em Detalhes", async ({ 
   const restaurant = await onboardRestaurant(master.api, { key: uniqueKey("avaliar"), name: "Restaurante Avaliado", ownerPassword: "OwnerAvaliar123!" });
   await master.api.dispose();
   const host = hostForKey(restaurant.key);
-  const order = await createPublicOrder({ host, label: `rv${Date.now().toString(36)}` });
-  const orderId = order.publicId || order.id;
+  const owner = await loginTenantOwner(restaurant);
+  await owner.api.post("/api/admin/settings/save", { data: { settings: { businessSchedule: { acceptOrdersOutsideHours: true } } } });
+  await owner.api.dispose();
+  const label = `rv${Date.now().toString(36)}`;
 
-  const publicApi = await createApiContext({ host });
-  const sent = await publicApi.post("/api/reviews", {
-    data: { name: "Leandro Teste", contact: "(11) 96666-1111", rating: 3, message: "Demorou para responder no WhatsApp." },
+  // Sem login: não avalia.
+  const anonymous = await createApiContext({ host });
+  expect((await anonymous.post("/api/reviews", { data: { name: "X", rating: 5, message: "sem login" } })).status()).toBe(401);
+  await anonymous.dispose();
+
+  // Logado mas sem pedido: não avalia.
+  const customer = await createCustomerApiContext({ host, label, name: "Leandro Teste" });
+  const noOrder = await customer.post("/api/reviews", { data: { name: "Leandro Teste", rating: 3, message: "ainda sem pedido" } });
+  expect(noOrder.status(), await noOrder.text()).toBe(409);
+  expect((await noOrder.json()).errorCode).toBe("review_order_required");
+
+  // Faz o pedido e avalia: a avaliação fica ligada ao pedido.
+  const created = await customer.post("/api/orders/create", {
+    headers: { Origin: baseURL, Referer: `${baseURL}/` },
+    data: orderPayload(label),
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  const order = (await created.json()).order;
+  const orderId = order.publicId || order.id;
+  const sent = await customer.post("/api/reviews", {
+    data: { name: "Nome trocado no navegador", contact: "(21) 90000-0000", rating: 3, message: "Demorou para responder no WhatsApp.", metadata: { orderPublicId: "FALSO" } },
   });
   expect(sent.status(), await sent.text()).toBe(200);
-  await publicApi.dispose();
+  await customer.dispose();
+
+  // No site: aparece, com o nome da conta (não o que o navegador mandou).
+  const publicList = await createApiContext({ host });
+  const listed = JSON.stringify(await (await publicList.get("/api/reviews")).json());
+  await publicList.dispose();
+  expect(listed).toContain("Demorou para responder no WhatsApp.");
+  expect(listed).not.toContain("Nome trocado no navegador");
 
   const theme = process.env.AVALIACOES_TEMA || "dark";
   await page.addInitScript((value) => {
@@ -43,7 +73,7 @@ test("Avaliações: estrelas amarelas, pedido e telefone em Detalhes", async ({ 
   await page.locator("[data-admin-login-submit]").click();
   await page.waitForLoadState("networkidle");
   await page.goto("/admin/?section=reviews");
-  const card = page.locator(".admin-review-card").filter({ hasText: "Leandro Teste" });
+  const card = page.locator(".admin-review-card").filter({ hasText: "Demorou para responder" });
   await expect(card).toBeVisible();
 
   // 3 de 5: três amarelas e duas brancas.
@@ -57,6 +87,7 @@ test("Avaliações: estrelas amarelas, pedido e telefone em Detalhes", async ({ 
 
   // Cartão: telefone e pedido.
   await expect(card.locator("[data-review-contact]")).toContainText("(11) 96666-1111");
+  await expect(card).toContainText("Publicada");
   await expect(card.locator("[data-review-order]")).toHaveText(`Pedido #${orderId}`);
   await page.screenshot({ path: path.join(outDir, `avaliacoes-lista-${theme}.png`) });
 
