@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("pdv", {
   logout: () => ipcRenderer.invoke("pdv:logout"),
   open: (moduleId, routeId) => ipcRenderer.invoke("pdv:open", { moduleId, routeId }),
   reload: () => ipcRenderer.invoke("pdv:reload"),
+  setTheme: (theme) => ipcRenderer.invoke("pdv:set-theme", { theme }),
   updateNow: () => ipcRenderer.invoke("pdv:update-now"),
   updateLater: () => ipcRenderer.invoke("pdv:update-later"),
   updateCheck: () => ipcRenderer.invoke("pdv:update-check"),

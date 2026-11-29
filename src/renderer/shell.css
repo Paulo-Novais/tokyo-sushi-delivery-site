@@ -233,3 +233,55 @@ body[data-phase="app"] .app { display: flex; }
 .update-btn:disabled { cursor: default; }
 .update-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .update-btn .update-bar { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 4px; margin: 0; border-radius: 0; }
+
+/* ---------------- Tema claro / escuro (botão no topo) ---------------- */
+.theme-switch { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); flex: 0 0 auto; }
+.theme-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--ink3); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.theme-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(17, 24, 39, .14); }
+.theme-btn:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.theme-btn:focus-visible { outline: 3px solid rgba(255, 106, 0, .45); outline-offset: 2px; }
+@media (max-width: 1180px) { .theme-btn span { display: none; } .theme-btn { padding: 0 9px; } }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1116;
+  --surface: #161a22;
+  --surface2: #1f2430;
+  --border: #2a303c;
+  --ink: #f3f4f6;
+  --ink2: #cbd2dc;
+  --ink3: #9aa4b2;
+  --brand: #f97316;
+  --brand-strong: #ea580c;
+  --brand-ink: #fdba74;
+  --brand-soft: rgba(249, 115, 22, .16);
+  --ok: #86efac;
+  --ok-soft: rgba(34, 197, 94, .16);
+  --warn: #fcd34d;
+  --danger: #fca5a5;
+  --danger-soft: rgba(239, 68, 68, .16);
+  --warn-soft: rgba(245, 158, 11, .14);
+}
+:root[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
+:root[data-theme="dark"] .theme-btn[aria-pressed="true"] { background: #2b3241; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+:root[data-theme="dark"] :is(.top, .side, .steps, .login-main, .btn, .step, .chip, .toggle, .restaurant-option, .cd-message, .confirm) { background: var(--surface); color: var(--ink); }
+:root[data-theme="dark"] .btn:hover, :root[data-theme="dark"] .nav-item:hover, :root[data-theme="dark"] .eye:hover { background: var(--surface2); border-color: #3a4150; }
+:root[data-theme="dark"] .btn-primary, :root[data-theme="dark"] .chip[aria-pressed="true"], :root[data-theme="dark"] .toggle.is-resume { background: var(--brand-strong); border-color: var(--brand-strong); color: #fff; }
+:root[data-theme="dark"] .btn-primary:hover { background: #c2410c; border-color: #c2410c; }
+:root[data-theme="dark"] .step[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #0e1116; }
+:root[data-theme="dark"] :is(.field input, .cd-search) { background: var(--surface2); border-color: #3a4150; color: var(--ink); }
+:root[data-theme="dark"] :is(.check, .side-foot, .thumb, .state.other) { background: var(--surface2); }
+:root[data-theme="dark"] .row { border-bottom-color: var(--border); }
+:root[data-theme="dark"] .state.off { background: var(--brand-soft); }
+:root[data-theme="dark"] .feedback { background: rgba(59, 130, 246, .16); color: #bfdbfe; }
+:root[data-theme="dark"] .feedback[data-tone="error"], :root[data-theme="dark"] .cd-message[data-tone="error"] { background: var(--danger-soft); border-color: rgba(239, 68, 68, .4); color: #fecaca; }
+:root[data-theme="dark"] .feedback[data-tone="success"] { background: var(--ok-soft); color: #bbf7d0; }
+:root[data-theme="dark"] .cd-message[data-tone="locked"] { background: var(--warn-soft); border-color: rgba(245, 158, 11, .4); color: #fde68a; }
+:root[data-theme="dark"] .avatar { background: #f3f4f6; color: #0e1116; }
+:root[data-theme="dark"] .toast { background: #f3f4f6; color: #0e1116; }
+:root[data-theme="dark"] .update { border-color: rgba(249, 115, 22, .4); }
+:root[data-theme="dark"] .update-btn { border-color: rgba(249, 115, 22, .5); background: var(--brand-soft); color: var(--brand-ink); }
+:root[data-theme="dark"] .update-btn:hover:not(:disabled) { background: rgba(249, 115, 22, .26); }
+:root[data-theme="dark"] .update-copy small { color: #fdba74; }
+:root[data-theme="dark"] .update-bar { background: rgba(249, 115, 22, .25); }
