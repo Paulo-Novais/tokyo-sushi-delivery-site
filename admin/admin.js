@@ -1051,6 +1051,23 @@ const initializeAdminTheme = () => {
   }
 
   applyAdminTheme(getStoredAdminTheme(), { persist: false });
+
+  // No app INOVAS PDV o tema é escolhido no topo do app (Claro/Escuro) e o
+  // Gestor acompanha na hora, sem recarregar.
+  const pdvBridge = window.InovasPDV;
+  if (pdvBridge && typeof pdvBridge.getTheme === "function") {
+    try {
+      const appTheme = pdvBridge.getTheme();
+      if (ADMIN_THEME_OPTIONS.has(appTheme)) applyAdminTheme(appTheme, { persist: false });
+    } catch {
+      // Sem tema do app: segue o salvo.
+    }
+    if (typeof pdvBridge.onThemeChange === "function") {
+      pdvBridge.onThemeChange((theme) => {
+        if (ADMIN_THEME_OPTIONS.has(theme)) applyAdminTheme(theme, { persist: false });
+      });
+    }
+  }
 };
 
 const normalizeAdminPermissionsPayload = (permissions) => {
