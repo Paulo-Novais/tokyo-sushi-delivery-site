@@ -293,3 +293,9 @@ body[data-phase="app"] .app { display: flex; }
   .side-version-label { display: none; }
   .side-version #side-version-number::before { content: "v"; }
 }
+
+/* Barra correndo na abertura e na instalação da versão nova (não parece travado). */
+.splash-bar { position: relative; display: block; width: 260px; height: 6px; border-radius: 999px; background: var(--brand-soft); overflow: hidden; }
+.splash-bar i { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 999px; background: var(--brand); animation: update-slide 1.1s ease-in-out infinite; }
+.splash:has(#splash-retry:not([hidden])) .splash-bar { display: none; }
+@media (prefers-reduced-motion: reduce) { .splash-bar i { animation-duration: 2.4s; } }

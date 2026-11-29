@@ -58,7 +58,7 @@ test("versao.json inválido é recusado", () => {
   assert.ok(validateManifest(goodManifest()));
 });
 
-test("versão nova: baixa, confere e avisa; Atualizar agora roda o instalador silencioso e reabre", async () => {
+test("versão nova: baixa, confere e avisa; Atualizar agora abre o instalador com progresso e reabre", async () => {
   const changes = [];
   const spawn = fakeSpawn();
   const dir = tempDir();
@@ -75,9 +75,10 @@ test("versão nova: baixa, confere e avisa; Atualizar agora roda o instalador si
   assert.deepEqual(changes.at(-1), { version: "0.3.0", visible: true, phase: "ready", progress: 100 });
   // Durante o download a tela recebeu o progresso.
   assert.ok(changes.some((change) => change?.phase === "downloading"));
-  assert.equal(updater.installNow(), true);
+  assert.equal(await updater.installNow(), true);
   assert.equal(spawn.calls.length, 1);
-  assert.deepEqual(spawn.calls[0].args, ["/S", "--updated", "--force-run"]);
+  // Atualizar agora: com a janela de progresso do instalador (sem /S).
+  assert.deepEqual(spawn.calls[0].args, ["--updated", "--force-run"]);
   assert.equal(fs.readFileSync(spawn.calls[0].file, "utf8"), installer.toString());
   assert.equal(updater.installOnQuit(), false, "não roda o instalador duas vezes");
 });
@@ -122,7 +123,7 @@ test("instalador que não confere com o SHA-256 é descartado", async () => {
   });
   assert.equal(await updater.check(), null);
   assert.deepEqual(fs.readdirSync(dir), [], "arquivo ruim é apagado");
-  assert.equal(updater.installNow(), false);
+  assert.equal(await updater.installNow(), false);
 });
 
 test("desligado (fora do Windows instalado): não consulta nada", async () => {
@@ -144,4 +145,66 @@ test("Verificar atualização: diz se já está na versão nova ou se deu erro",
   assert.equal(result.update.version, "0.3.2");
   const off = createUpdater({ currentVersion: "0.3.0", downloadDir: dir, enabled: false });
   assert.deepEqual(await off.checkNow(), { status: "disabled" });
+});
+
+const { EventEmitter } = require("node:events");
+
+test("Windows/antivírus barra o instalador: não fica preso em Instalando e dá para tentar de novo", async () => {
+  const calls = [];
+  const blockedSpawn = (file, args) => {
+    calls.push({ file, args });
+    const child = new EventEmitter();
+    child.unref = () => {};
+    setImmediate(() => child.emit("error", Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" })));
+    return child;
+  };
+  const updater = createUpdater({
+    currentVersion: "0.2.0",
+    downloadDir: tempDir(),
+    enabled: true,
+    fetchImpl: fakeFetch(goodManifest("0.3.0")),
+    spawnImpl: blockedSpawn,
+  });
+  await updater.check();
+  assert.equal(await updater.installNow(), false);
+  assert.equal(updater.getState().phase, "ready", "volta para pronto, não fica em Instalando");
+  assert.ok(updater.getInstallerPath(), "arquivo continua lá para abrir pelo Windows");
+  assert.equal(await updater.installNow(), false, "pode tentar de novo");
+  assert.equal(calls.length, 2);
+});
+
+test("instalador que abriu de verdade (evento spawn) fecha o app", async () => {
+  const okSpawn = () => {
+    const child = new EventEmitter();
+    child.unref = () => {};
+    setImmediate(() => child.emit("spawn"));
+    return child;
+  };
+  const updater = createUpdater({
+    currentVersion: "0.2.0",
+    downloadDir: tempDir(),
+    enabled: true,
+    fetchImpl: fakeFetch(goodManifest("0.3.0")),
+    spawnImpl: okSpawn,
+  });
+  await updater.check();
+  assert.equal(await updater.installNow(), true);
+  assert.equal(updater.getState().phase, "installing");
+});
+
+test("antivírus apagou o instalador baixado: não tenta abrir e baixa de novo depois", async () => {
+  const spawn = fakeSpawn();
+  const updater = createUpdater({
+    currentVersion: "0.2.0",
+    downloadDir: tempDir(),
+    enabled: true,
+    fetchImpl: fakeFetch(goodManifest("0.3.0")),
+    spawnImpl: spawn,
+  });
+  await updater.check();
+  fs.rmSync(updater.getInstallerPath());
+  assert.equal(await updater.installNow(), false);
+  assert.equal(spawn.calls.length, 0);
+  assert.equal(updater.getState(), null, "some o aviso até baixar de novo");
+  assert.equal(updater.installOnQuit(), false);
 });

@@ -258,7 +258,11 @@
   const dialog = $("#confirm-logout");
   $("#update-now").addEventListener("click", async () => {
     $("#update-now").disabled = true;
-    await pdv.updateNow();
+    const result = await pdv.updateNow().catch(() => ({ ok: false, message: "Não foi possível abrir o instalador." }));
+    if (result && result.ok === false) {
+      $("#update-now").disabled = false;
+      toast(result.message, "error");
+    }
   });
 
   document.querySelectorAll("[data-theme-pick]").forEach((button) => {
