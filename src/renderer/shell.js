@@ -72,6 +72,7 @@
     current = state;
     document.body.dataset.phase = state.phase;
     $("#app-version").textContent = state.version ? `v${state.version}` : "";
+    $("#side-version-number").textContent = state.version || "";
 
     // Abertura / sem conexão
     if (state.phase === "starting" || state.phase === "connecting") {

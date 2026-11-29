@@ -285,3 +285,11 @@ body[data-phase="app"] .app { display: flex; }
 :root[data-theme="dark"] .update-btn:hover:not(:disabled) { background: rgba(249, 115, 22, .26); }
 :root[data-theme="dark"] .update-copy small { color: #fdba74; }
 :root[data-theme="dark"] .update-bar { background: rgba(249, 115, 22, .25); }
+
+/* Versão instalada no canto inferior esquerdo (menu). */
+.side-version { margin: auto 0 0; padding: 10px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 1180px) {
+  .side-version { padding: 10px 0 2px; text-align: center; font-size: 11px; }
+  .side-version-label { display: none; }
+  .side-version #side-version-number::before { content: "v"; }
+}

@@ -85,6 +85,16 @@ test("botão Claro/Escuro troca o app e o Gestor juntos e fica salvo", async () 
     }, { message: "Pedidos no tema claro" });
     assert.equal(await win.getAttribute('[data-theme-pick="light"]', "aria-pressed"), "true");
 
+    // Versão instalada no canto inferior esquerdo do menu.
+    const version = require(path.join(APP_DIR, "package.json")).version;
+    assert.equal((await win.textContent("#side-version")).trim(), `Versão ${version}`);
+    const box = await win.evaluate(() => {
+      const rect = document.querySelector("#side-version").getBoundingClientRect();
+      return { left: rect.left, bottom: rect.bottom, height: window.innerHeight };
+    });
+    assert.ok(box.left < 60, "versão fica à esquerda");
+    assert.ok(box.height - box.bottom < 40, "versão fica embaixo");
+
     await win.click('[data-theme-pick="dark"]');
     assert.equal(await win.evaluate(() => document.documentElement.dataset.theme), "dark");
     assert.equal(await win.getAttribute('[data-theme-pick="dark"]', "aria-pressed"), "true");
