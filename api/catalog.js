@@ -16,6 +16,9 @@ const {
   withTenantContextPayload,
 } = require("../lib/tenant-context.cjs");
 const { guardSecurity, recordSecurityFailure } = require("../lib/security-guardian.cjs");
+const { getCustomerSessionForRequest } = require("../lib/customer-order-session.cjs");
+const { getAdminCustomers } = require("../lib/customer-crm-store.cjs");
+const { findOrderForNewReview } = require("../lib/review-order-link.cjs");
 const { runWithDatabaseScope } = require("../lib/tenant-sql.cjs");
 const { getPresence } = require("../lib/restaurant-presence.cjs");
 const { PREMIUM_PAGES } = require("../lib/premium-model.cjs");
@@ -208,7 +211,17 @@ module.exports = withRequestTiming(async (req, res) => {
           ...withTenantContextPayload(
             await runAsPublicTenant(tenantContext, async () => {
               await assertPublicReviewTenantCanOperate(tenantContext);
-              return createPublicReview(payload, { tenantContext });
+              // Só avalia quem está logado e tem pedido feito NESTE restaurante.
+              const session = await getCustomerSessionForRequest(req, tenantContext);
+              if (!session) {
+                throw Object.assign(new Error("Entre na sua conta para avaliar."), {
+                  statusCode: 401,
+                  errorCode: "customer_login_required",
+                });
+              }
+              const { customers = [] } = await getAdminCustomers({}, { tenantContext });
+              const linkedOrder = findOrderForNewReview(customers, session, payload?.orderId);
+              return createPublicReview(payload, { tenantContext, session, linkedOrder });
             }),
             tenantContext
           ),

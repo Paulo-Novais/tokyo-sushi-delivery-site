@@ -2493,10 +2493,25 @@ const getReviewsSnapshot = () =>
     reviews: [],
   };
 
-const buildReviewStars = (rating) => {
-  const safeRating = Math.max(0, Math.min(5, Number(rating) || 0));
-  return `${"★".repeat(safeRating)}${"☆".repeat(Math.max(0, 5 - safeRating))}`;
+// Estrelas da nota: as da nota em amarelo, o resto em branco (ex.: 3 de 5).
+const renderReviewStarsHtml = (rating, size = "") => {
+  const safeRating = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  const stars = Array.from(
+    { length: 5 },
+    (_, index) => `<span class="gx-rv-star${index < safeRating ? " is-on" : ""}" aria-hidden="true">★</span>`
+  ).join("");
+  return `<span class="gx-rv-stars${size ? ` is-${size}` : ""}" role="img" aria-label="${safeRating} de 5 estrelas" data-review-stars="${safeRating}">${stars}</span>`;
 };
+
+const formatReviewPhone = (value) => {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.length > 11 && digits.startsWith("55")) digits = digits.slice(2);
+  if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return String(value || "").trim();
+};
+
+const formatReviewOrderNumber = (order) => (order?.publicId ? `#${order.publicId}` : "");
 
 const getReviewStatusClassName = (status) => {
   if (status === "published") {
@@ -2505,6 +2520,10 @@ const getReviewStatusClassName = (status) => {
 
   if (status === "hidden") {
     return "admin-inline-chip is-warning";
+  }
+
+  if (status === "unlinked") {
+    return "admin-inline-chip is-danger";
   }
 
   return "admin-inline-chip";
@@ -6343,8 +6362,12 @@ const renderPromotionsModule = () => {
 const renderReviewCard = (review) => {
   const isSelected = adminState.selectedReviewId === review.id;
   const isManuallyHidden = review.visibilityState === "hidden";
-  const contactLabel =
-    review.customerContact || review.customerPhone || review.customerEmail || "Contato opcional";
+  const detailsOpen = adminState.reviewDetailsOpenId === review.id;
+  const reviewPhone = review.linkedPhone || review.customerPhone || "";
+  const contactLabel = reviewPhone
+    ? formatReviewPhone(reviewPhone)
+    : review.customerContact || review.customerEmail || "Sem contato";
+  const orderLabel = review.linkedOrder ? `Pedido ${formatReviewOrderNumber(review.linkedOrder)}` : "";
 
   return `
     <article class="admin-review-card${isSelected ? " is-selected" : ""}">
@@ -6364,7 +6387,7 @@ const renderReviewCard = (review) => {
         </div>
 
         <div class="admin-review-card-meta">
-          <span class="admin-review-stars">${escapeHtml(buildReviewStars(review.rating))}</span>
+          ${renderReviewStarsHtml(review.rating)}
           <span>${escapeHtml(`${review.rating || 0}/5`)}</span>
           <span>${escapeHtml(review.publicationLabel || "Janela automática")}</span>
         </div>
@@ -6372,7 +6395,9 @@ const renderReviewCard = (review) => {
         <p class="admin-review-card-message">${escapeHtml(review.message || "Sem comentário.")}</p>
 
         <div class="admin-review-card-footer">
-          <small>${escapeHtml(contactLabel)}</small>
+          <small class="gx-rv-who" data-review-contact>${escapeHtml(contactLabel)}${
+            orderLabel ? ` · <b data-review-order>${escapeHtml(orderLabel)}</b>` : ""
+          }</small>
           <strong>${escapeHtml(review.remainingLabel || "Sem janela ativa")}</strong>
         </div>
       </button>
@@ -6382,9 +6407,11 @@ const renderReviewCard = (review) => {
           class="admin-button admin-button-secondary"
           type="button"
           data-review-select="${escapeHtml(review.id)}"
+          data-review-details-toggle
+          aria-expanded="${detailsOpen ? "true" : "false"}"
           ${adminState.reviewBusyId === review.id ? "disabled" : ""}
         >
-          Detalhes
+          ${detailsOpen ? "Fechar detalhes" : "Detalhes"}
         </button>
         <button
           class="admin-button admin-button-secondary"
@@ -6404,6 +6431,7 @@ const renderReviewCard = (review) => {
           Remover
         </button>
       </div>
+      ${detailsOpen ? `<div class="gx-rv-inline-detail" data-review-inline-detail>${renderReviewOrderCard(review)}</div>` : ""}
     </article>
   `;
 };
@@ -6471,6 +6499,7 @@ const renderReviewsModule = () => {
           <option value="published" ${adminState.reviewsFilters.status === "published" ? "selected" : ""}>Publicadas</option>
           <option value="hidden" ${adminState.reviewsFilters.status === "hidden" ? "selected" : ""}>Ocultas</option>
           <option value="expired" ${adminState.reviewsFilters.status === "expired" ? "selected" : ""}>Encerradas</option>
+          <option value="unlinked" ${adminState.reviewsFilters.status === "unlinked" ? "selected" : ""}>Sem pedido (não publicadas)</option>
           <option value="recent" ${adminState.reviewsFilters.status === "recent" ? "selected" : ""}>Recentes 60d</option>
         </select>
       </label>
@@ -6499,7 +6528,7 @@ const renderReviewsModule = () => {
         <div class="admin-module-card-head">
           <div>
             <h3>Avaliações registradas</h3>
-            <p>O site publica automaticamente conforme a nota e o admin pode ocultar ou remover quando necessário.</p>
+            <p>Só aparece no site a avaliação ligada a um pedido feito no sistema. O admin pode ocultar ou remover quando necessário.</p>
           </div>
           <span>${escapeHtml(`${visibleReviews.length} registro(s)`)}</span>
         </div>
@@ -16536,6 +16565,58 @@ const renderCustomerDetails = () => {
   `;
 };
 
+// "Detalhes" da avaliação: pedido do cliente e telefone (com WhatsApp).
+const renderReviewOrderCard = (review) => {
+  const phone = review.linkedPhone || review.customerPhone || "";
+  const order = review.linkedOrder;
+  const others = (review.linkedOrders || []).filter((entry) => entry.publicId !== order?.publicId);
+  const orderRow = (entry) => `
+    <li>
+      <strong>${escapeHtml(formatReviewOrderNumber(entry))}</strong>
+      <span>${escapeHtml(formatDateTime(entry.createdAt))}</span>
+      <span>${escapeHtml(formatMoney(entry.totalAmount))}</span>
+      <span class="gx-rv-order-status">${escapeHtml(getOrderStatusLabel(entry))}</span>
+    </li>`;
+  return `
+    <section class="admin-detail-card gx-rv-order-card" data-review-order-card>
+      <div class="admin-detail-card-head">
+        <h3>Pedido e contato</h3>
+        <span>${escapeHtml(
+          review.linkedOrdersCount ? `${review.linkedOrdersCount} pedido(s) deste cliente` : "Sem pedido encontrado"
+        )}</span>
+      </div>
+      <div class="gx-rv-order-main">
+        <div>
+          <small>Pedido da avaliação</small>
+          <strong data-review-detail-order>${escapeHtml(order ? formatReviewOrderNumber(order) : "Não encontrado")}</strong>
+          ${
+            order
+              ? `<span>${escapeHtml(formatDateTime(order.createdAt))} · ${escapeHtml(formatMoney(order.totalAmount))} · ${escapeHtml(
+                  getOrderStatusLabel(order)
+                )}</span>`
+              : `<span>Nenhum pedido com este telefone ou e-mail antes da avaliação.</span>`
+          }
+        </div>
+        <div>
+          <small>Telefone</small>
+          <strong data-review-detail-phone>${escapeHtml(phone ? formatReviewPhone(phone) : "Não informado")}</strong>
+          ${
+            review.linkedWhatsappUrl
+              ? `<a class="admin-button admin-button-secondary gx-rv-wa" href="${escapeHtml(
+                  review.linkedWhatsappUrl
+                )}" target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a>`
+              : ""
+          }
+        </div>
+      </div>
+      ${
+        others.length
+          ? `<div class="gx-rv-order-list"><small>Outros pedidos</small><ul>${others.map(orderRow).join("")}</ul></div>`
+          : ""
+      }
+    </section>`;
+};
+
 const renderReviewDetails = () => {
   const detailRoot = document.querySelector("[data-admin-order-detail]");
   const detailTitle = document.querySelector("[data-admin-detail-title]");
@@ -16605,7 +16686,7 @@ const renderReviewDetails = () => {
       <div class="admin-detail-hero-main">
         <div>
           <span class="admin-chip">Avaliação selecionada</span>
-          <h3>${escapeHtml(buildReviewStars(review.rating))}</h3>
+          <h3>${renderReviewStarsHtml(review.rating, "lg")}</h3>
           <p>${escapeHtml(review.remainingLabel || "Sem janela ativa")}</p>
         </div>
         <span class="${getReviewStatusClassName(review.status)}">${escapeHtml(
@@ -16631,6 +16712,8 @@ const renderReviewDetails = () => {
         </div>
       </div>
     </section>
+
+    ${renderReviewOrderCard(review)}
 
     <section class="admin-detail-card">
       <div class="admin-detail-card-head">
@@ -20435,7 +20518,12 @@ const initDashboardPage = () => {
       const reviewSelectButton = event.target.closest("[data-review-select]");
 
       if (reviewSelectButton) {
-        adminState.selectedReviewId = String(reviewSelectButton.dataset.reviewSelect || "").trim();
+        const reviewId = String(reviewSelectButton.dataset.reviewSelect || "").trim();
+        adminState.selectedReviewId = reviewId;
+        // "Detalhes" abre e fecha os dados do pedido e do telefone no próprio cartão.
+        if (reviewSelectButton.hasAttribute("data-review-details-toggle")) {
+          adminState.reviewDetailsOpenId = adminState.reviewDetailsOpenId === reviewId ? "" : reviewId;
+        }
         renderModuleContent();
         renderOrderDetails();
         updateSidebarMeta();
