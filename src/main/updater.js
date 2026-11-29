@@ -7,11 +7,12 @@
 // 2. Se a versão for maior que a instalada, baixa o instalador em segundo
 //    plano e confere o SHA-256.
 // 3. Avisa na tela: "Atualizar agora" ou "Mais tarde".
-//    - Agora: fecha o app, instala por cima em silêncio e abre de novo.
+//    - Agora: fecha o app e abre a janela do instalador com a barra de
+//      progresso (para não parecer que travou); no fim abre o app de novo.
 //    - Mais tarde: instala quando o app for fechado (a atualização é
 //      obrigatória) e o aviso volta depois de um tempo.
 //
-// O instalador é o mesmo NSIS de sempre (/S = silencioso). As configurações
+// O instalador é o mesmo NSIS de sempre (ao fechar o app: /S = silencioso). As configurações
 // e o login salvo ficam na pasta do usuário e não são apagados.
 
 const crypto = require("node:crypto");
@@ -175,27 +176,65 @@ const createUpdater = ({
     return publicState();
   };
 
-  const runInstaller = ({ relaunch }) => {
-    if (!installerPath || state.installing) return false;
+  const failInstall = (reason) => {
+    state.installing = false;
+    log("instalador não abriu", reason);
+    emit();
+  };
+
+  // Abre o instalador. Devolve o processo, ou null se ele nem abriu.
+  const startInstaller = ({ relaunch }) => {
+    if (!installerPath || state.installing) return null;
+    if (!fs.existsSync(installerPath)) {
+      // O antivírus pode ter apagado o arquivo baixado: baixa de novo na
+      // próxima verificação, em vez de ficar preso em "Instalando…".
+      log("instalador sumiu da pasta (antivírus?)", installerPath);
+      installerPath = null;
+      state.available = null;
+      state.lastCheck = "error";
+      emit();
+      return null;
+    }
     state.installing = true;
     emit();
-    // /S silencioso. --updated e --force-run são do instalador do
-    // electron-builder: --force-run abre o app de novo ao terminar.
-    const args = ["/S", "--updated", ...(relaunch ? ["--force-run"] : [])];
-    let child;
+    // "Atualizar agora": SEM /S, o instalador mostra a janela "Instalando…"
+    // com a barra de progresso, assim ninguém acha que o PDV travou.
+    // Ao fechar o app: /S (silencioso), para não abrir janela do nada.
+    // --updated e --force-run são do instalador do electron-builder:
+    // --updated fecha o app aberto sem perguntar; --force-run abre o app
+    // de novo ao terminar.
+    const args = relaunch ? ["--updated", "--force-run"] : ["/S", "--updated"];
     try {
-      child = spawnImpl(installerPath, args, { detached: true, stdio: "ignore" });
+      const child = spawnImpl(installerPath, args, { detached: true, stdio: "ignore" });
+      log("instalador iniciado", relaunch ? "(abre de novo)" : "(ao fechar)");
+      return child;
     } catch (error) {
-      state.installing = false;
-      log("instalador não abriu", error?.message || String(error));
-      return false;
+      failInstall(error?.message || String(error));
+      return null;
     }
-    // Erro ao abrir o instalador nunca pode derrubar o app.
-    child.on?.("error", (error) => log("instalador não abriu", error?.message || String(error)));
-    child.unref?.();
-    log("instalador iniciado", relaunch ? "(abre de novo)" : "(ao fechar)");
-    return true;
   };
+
+  // "Atualizar agora": só diz que abriu depois que o Windows confirmou
+  // (evento "spawn"). Se o Windows/antivírus barrar, volta para "pronto"
+  // em vez de ficar preso em "Instalando…" e o app não fecha à toa.
+  const runInstaller = ({ relaunch }) =>
+    new Promise((resolve) => {
+      const child = startInstaller({ relaunch });
+      if (!child) return resolve(false);
+      if (typeof child.once !== "function") {
+        child.unref?.();
+        return resolve(true);
+      }
+      child.once("spawn", () => {
+        child.unref?.();
+        resolve(true);
+      });
+      // Erro ao abrir o instalador nunca pode derrubar o app.
+      child.once("error", (error) => {
+        failInstall(error?.message || String(error));
+        resolve(false);
+      });
+    });
 
   return {
     start() {
@@ -220,8 +259,10 @@ const createUpdater = ({
       if (update) return { status: update.phase, update };
       return { status: state.lastCheck || "uptodate" };
     },
-    // "Atualizar agora": devolve true se o instalador foi aberto (o app deve fechar).
+    // "Atualizar agora": promessa com true se o instalador abriu (o app deve fechar).
     installNow: () => runInstaller({ relaunch: true }),
+    // Arquivo do instalador baixado (para abrir pelo Windows se o jeito normal falhar).
+    getInstallerPath: () => (installerPath && fs.existsSync(installerPath) ? installerPath : null),
     // "Mais tarde": esconde o aviso por um tempo; instala ao fechar o app.
     later() {
       if (!state.available) return publicState();
@@ -230,7 +271,14 @@ const createUpdater = ({
       return publicState();
     },
     // Chamado ao fechar o app: atualização pendente é obrigatória.
-    installOnQuit: () => (state.available && !state.installing ? runInstaller({ relaunch: false }) : false),
+    installOnQuit: () => {
+      if (!state.available || state.installing) return false;
+      const child = startInstaller({ relaunch: false });
+      if (!child) return false;
+      child.on?.("error", (error) => log("instalador não abriu", error?.message || String(error)));
+      child.unref?.();
+      return true;
+    },
   };
 };
 

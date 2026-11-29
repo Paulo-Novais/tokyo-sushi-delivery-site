@@ -603,12 +603,35 @@ const registerIpc = () => {
   });
 
   handle("pdv:open", ({ moduleId, routeId }) => openModule(moduleId, routeId));
-  handle("pdv:update-now", () => {
-    if (!updater?.installNow()) return publicState();
-    setState({ phase: "starting", message: "Atualizando o INOVAS PDV… o app abre de novo sozinho." });
-    setTimeout(() => app.quit(), 600);
-    return publicState();
-  });
+  // O app mostra a barra correndo e fecha; em seguida abre a janela do
+  // instalador com o progresso da instalação; no fim o PDV abre sozinho.
+  const INSTALLING_MESSAGE = "Instalando a versão nova… a janela de instalação mostra o progresso e o PDV abre sozinho no final.";
+  // Abre o instalador. Se o jeito normal falhar (Windows/antivírus barrou),
+  // tenta abrir pelo Windows, como dar dois cliques no arquivo; se o Windows
+  // perguntar, é só confirmar. Só fecha o app quando o instalador abriu.
+  const installUpdateNow = async () => {
+    if (!updater) return { ok: false, message: "Atualização indisponível neste computador." };
+    let opened = await updater.installNow();
+    if (!opened) {
+      const file = updater.getInstallerPath?.();
+      if (file) {
+        const failure = await shell.openPath(file).catch((error) => String(error?.message || error));
+        opened = !failure;
+        if (failure) debug("updater", "abrir pelo Windows falhou", failure);
+      }
+    }
+    if (!opened) {
+      return {
+        ok: false,
+        message:
+          "O Windows bloqueou o instalador. Baixe o INOVAS PDV de novo pelo site (botão Baixar) ou rode o INOVAS-PDV-Preparar neste computador.",
+      };
+    }
+    setState({ phase: "starting", message: INSTALLING_MESSAGE });
+    setTimeout(() => app.quit(), 1500);
+    return { ok: true };
+  };
+  handle("pdv:update-now", () => installUpdateNow());
   // O Gestor pergunta se há versão nova do app (para mostrar a faixa de atualizar).
   ipcMain.handle("gestor:update-state", (event) => {
     if (!gestorView || event.sender !== gestorView.webContents) throw new Error("Origem não autorizada.");
@@ -629,10 +652,7 @@ const registerIpc = () => {
     if (current?.phase !== "ready") {
       return { ok: false, message: "Você já está na versão mais nova, ou a atualização ainda está baixando. Tente de novo em 1 minuto." };
     }
-    if (!updater.installNow()) return { ok: false, message: "Não foi possível abrir o instalador. Feche e abra o app." };
-    setState({ phase: "starting", message: "Atualizando o INOVAS PDV… o app abre de novo sozinho." });
-    setTimeout(() => app.quit(), 600);
-    return { ok: true };
+    return installUpdateNow();
   });
   // "Verificar atualização" no menu do app: confere na hora e diz o resultado.
   handle("pdv:update-check", async () => {
